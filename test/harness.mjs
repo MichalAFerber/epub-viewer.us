@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync, mkdtempSync, writeFileSync } from "
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { crc32 } from "node:zlib";
+import { pathToFileURL } from "node:url";
 
 const ROOT = process.cwd();
 const PORT = Number(process.env.PORT) || 8099;
@@ -190,6 +191,18 @@ check("?name=: hostile markup shows as literal text, never parsed", await p4.eva
   return sub.textContent.includes(name) && sub.querySelector("img") === null;
 }, HOSTILE_NAME));
 await p4.context().close();
+
+// -- opened from disk, as the README says: every script must load from index.html's
+// own folder, not from the site's root
+const pDisk = await browser.newContext().then((c) => c.newPage());
+hook(pDisk);
+await pDisk.goto(pathToFileURL(join(ROOT, "index.html")).href, { waitUntil: "load", timeout: 30000 });
+await pDisk.setInputFiles("#fileInput", HOSTILE_EPUB);
+check("opened from disk: a chosen book is shown", await pDisk.waitForFunction(() => {
+  const n = document.querySelector("#content #ok-heading");
+  return document.body.classList.contains("viewing") && n && /Chapter One/.test(n.textContent);
+}, null, { timeout: 10000 }).then(() => true, () => false));
+await pDisk.context().close();
 
 // -- fresh context with dark system scheme: must default dark
 const ctx2 = await browser.newContext({ colorScheme: "dark" });

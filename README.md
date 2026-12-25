@@ -40,16 +40,16 @@ your browser.
 - 🔒 **Safe by default** — every chapter is sanitized with DOMPurify before it
   touches the page, so a malicious book can't run scripts. Your books never
   leave your device.
-- 🪶 **One file, no build** — `index.html` is self-contained (~170 KB) and the
+- 🪶 **No build** — `index.html` and `app.js` are self-contained (~221 KB), and the
   viewer works offline, even straight from `file://`.
 - 📊 **Privacy-friendly analytics** — the hosted site uses a self-hosted,
   cookieless [Plausible](https://plausible.io/) instance (see [Privacy](#privacy)).
 
 ## Quick start
 
-**Just open it.** Download [`index.html`](index.html), double-click it, and
-you're done — it runs locally with no server, no build, and no internet
-connection.
+**Just open it.** Download this repository (**Code → Download ZIP**), unzip it, and
+double-click `index.html` — no server, no build, no internet needed. Keep `app.js`
+beside `index.html`; the page needs both.
 
 Prefer a local server?
 
@@ -81,7 +81,8 @@ tab — Cloudflare creates the DNS record and provisions SSL for you.
 
 ## How it works
 
-Everything is in [`index.html`](index.html):
+Everything is in [`index.html`](index.html) (the page and its libraries) and
+[`app.js`](app.js) (the app logic):
 
 - Your HTML/CSS/UI and the app logic — no build step, no tooling.
 - [**JSZip**](https://github.com/Stuk/jszip) `v3.10.1` (MIT) unzips the EPUB
