@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { crc32 } from "node:zlib";
 import { pathToFileURL } from "node:url";
+import { checkFamily } from "./family.mjs";
 import { checkPageView } from "./page-view.mjs";
 
 const ROOT = process.cwd();
@@ -56,9 +57,9 @@ const hook = (page) => {
   page.on("pageerror", (e) => errs.push(String(e)));
 };
 
-// openEpub(buf, name) calls syncQueryName(name) before it ever tries
+// openEpub(buf, name) calls syncLinkName(name) before it ever tries
 // JSZip.loadAsync(), so a fixture that fails to unzip (caught inside the
-// promise chain, which shows an honest toast) still exercises the ?name=
+// promise chain, which shows an honest toast) still exercises the #name=
 // write path -- this does NOT need to be a real, valid EPUB.
 const FIX = mkdtempSync(join(tmpdir(), "epub-harness-"));
 const FIXTURE_EPUB = join(FIX, "sample.epub");
@@ -164,36 +165,16 @@ check("choice persists (mykk-bg)", await page.evaluate(() => { try { return loca
 await page.click("#themeToggle");
 check("toggle back to light", await page.evaluate(() => document.getElementById("bgPicker").value) === "#ffffff");
 
-// -- ?name=: loading a file reflects its name into the URL, Clear removes it
+// -- #name=: loading a file reflects its name into the URL, Clear removes it
 await page.setInputFiles("#fileInput", FIXTURE_EPUB);
 await page.waitForFunction(() =>
-  new URLSearchParams(location.search).get("name") === "sample.epub", null, { timeout: 10000 });
-check("load: URL reflects ?name=sample.epub", await page.evaluate(() =>
-  new URLSearchParams(location.search).get("name")) === "sample.epub");
+  decodeURIComponent(location.hash) === "#name=sample.epub", null, { timeout: 10000 });
+check("load: URL reflects #name=sample.epub", await page.evaluate(() =>
+  decodeURIComponent(location.hash)) === "#name=sample.epub");
 await page.click("#btnClear");
-check("clear: ?name= removed from the URL", await page.evaluate(() =>
-  new URLSearchParams(location.search).get("name")) === null);
+check("clear: #name= removed from the URL", await page.evaluate(() =>
+  location.hash) === "");
 await ctx.close();
-
-// -- direct visit with ?name=: empty-state names the last-viewed file
-const p3 = await browser.newContext().then((c) => c.newPage());
-hook(p3);
-await p3.goto(`http://localhost:${PORT}/?name=${encodeURIComponent("sample.epub")}`, { waitUntil: "load", timeout: 30000 });
-check("?name=: 'shared for' sub-line names the file", await p3.evaluate(() =>
-  /shared for/.test(document.querySelector(".empty-sub").textContent) &&
-  /sample\.epub/.test(document.querySelector(".empty-sub").textContent)));
-await p3.context().close();
-
-// -- ?name= carrying markup renders as TEXT, never parsed as HTML
-const p4 = await browser.newContext().then((c) => c.newPage());
-hook(p4);
-const HOSTILE_NAME = "<img src=x onerror=alert(1)>.epub";
-await p4.goto(`http://localhost:${PORT}/?name=${encodeURIComponent(HOSTILE_NAME)}`, { waitUntil: "load", timeout: 30000 });
-check("?name=: hostile markup shows as literal text, never parsed", await p4.evaluate((name) => {
-  const sub = document.querySelector(".empty-sub");
-  return sub.textContent.includes(name) && sub.querySelector("img") === null;
-}, HOSTILE_NAME));
-await p4.context().close();
 
 // -- opened from disk, as the README says: every script must load from index.html's
 // own folder, not from the site's root
@@ -216,8 +197,7 @@ check("system-dark default (#0d1117)", await p2.evaluate(() => document.getEleme
 await ctx2.close();
 
 // -- the document sink: DOMParser -> DOMPurify -> #content, in renderChapter().
-// Distinct from the ?name= sink above, which lands in .empty-sub and is NOT
-// sanitized. Every assertion here is written to fail when DOMPurify is removed
+// Every assertion here is written to fail when DOMPurify is removed
 // -- but this repo fails in the OPPOSITE direction from markdown-viewer.us:
 // its sanitize() call is a ternary whose else-branch is "", so a missing
 // DOMPurify renders NOTHING rather than rendering unsanitized. That makes every
@@ -297,6 +277,7 @@ check("no unexpected console/CSP errors", real.length === 0, real[0]);
 
 // -- what the analytics server gets: never a file name, a link in a file, or a private referrer
 await checkPageView({ browser, check, root: ROOT, port: PORT, sample: "page-view-sample.epub", linked: true });
+await checkFamily({ browser, check, root: ROOT, port: PORT, sample: "page-view-sample.epub" });
 
 await browser.close();
 server.close();
